@@ -1,0 +1,73 @@
+import logging
+
+from fastapi import APIRouter, Form, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+
+from app.db import crud
+from app.services.arxiv_feed import poll_all_categories, poll_category, sync_categories_from_yaml
+from app.services.pipeline import process_pending_papers
+
+logger = logging.getLogger(__name__)
+
+ui_router = APIRouter(prefix="/ui")
+templates = Jinja2Templates(directory="app/ui/templates")
+
+
+@ui_router.get("", response_class=HTMLResponse)
+async def digest_page(request: Request):
+    papers = await crud.get_daily_digest()
+    return templates.TemplateResponse("digest.html", {"request": request, "papers": papers})
+
+
+@ui_router.post("/refresh")
+async def refresh(request: Request):
+    await sync_categories_from_yaml()
+    await poll_all_categories()
+    await process_pending_papers()
+    return RedirectResponse("/ui", status_code=303)
+
+
+@ui_router.get("/categories", response_class=HTMLResponse)
+async def categories_page(request: Request):
+    cats = await crud.get_all_categories()
+    return templates.TemplateResponse("categories.html", {"request": request, "categories": cats})
+
+
+@ui_router.post("/categories/add")
+async def add_category_form(request: Request, arxiv_code: str = Form(...)):
+    existing = await crud.get_category_by_code(arxiv_code.strip())
+    if not existing:
+        cat = await crud.create_category(name=arxiv_code.strip(), arxiv_code=arxiv_code.strip())
+        try:
+            await poll_category(cat.arxiv_code, cat.id)
+            await process_pending_papers()
+        except Exception:
+            logger.exception("Background processing failed")
+    return RedirectResponse("/ui/categories", status_code=303)
+
+
+@ui_router.post("/categories/{category_id}/delete")
+async def delete_category_form(category_id: int):
+    await crud.delete_category(category_id)
+    return RedirectResponse("/ui/categories", status_code=303)
+
+
+@ui_router.get("/paper/{paper_id}", response_class=HTMLResponse)
+async def paper_detail_page(request: Request, paper_id: int):
+    paper = await crud.get_paper(paper_id)
+    if not paper:
+        return HTMLResponse("Paper not found", status_code=404)
+    return templates.TemplateResponse("paper.html", {"request": request, "paper": paper})
+
+
+@ui_router.get("/chat", response_class=HTMLResponse)
+async def chat_page(request: Request):
+    return templates.TemplateResponse("chat.html", {"request": request, "conversation_id": None})
+
+
+@ui_router.get("/chat/{conversation_id}", response_class=HTMLResponse)
+async def chat_with_conversation(request: Request, conversation_id: int):
+    return templates.TemplateResponse(
+        "chat.html", {"request": request, "conversation_id": conversation_id}
+    )

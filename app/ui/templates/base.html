@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Paper Digest{% endblock %}</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/ui" class="logo">📄 Paper Digest</a>
+        <div class="nav-links" id="navLinks">
+            <a href="/ui" class="{% if request.url.path == '/ui' %}active{% endif %}">Digest</a>
+            <a href="/ui/categories" class="{% if '/categories' in request.url.path %}active{% endif %}">Categories</a>
+            <a href="/ui/chat" class="{% if '/chat' in request.url.path %}active{% endif %}">Chat</a>
+        </div>
+        <button class="hamburger" onclick="document.getElementById('navLinks').classList.toggle('show')">☰</button>
+    </nav>
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
