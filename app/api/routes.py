@@ -27,11 +27,13 @@ router = APIRouter()
 
 @router.get("/categories", response_model=list[CategoryResponse])
 async def list_categories():
+    logger.debug("GET /categories")
     return await crud.get_all_categories()
 
 
 @router.post("/categories", response_model=CategoryResponse, status_code=201)
 async def add_category(body: CategoryCreate, background: BackgroundTasks):
+    logger.info("POST /categories — arxiv_code=%s", body.arxiv_code)
     existing = await crud.get_category_by_code(body.arxiv_code)
     if existing:
         raise HTTPException(409, f"Already subscribed to {body.arxiv_code}")
@@ -46,6 +48,7 @@ async def add_category(body: CategoryCreate, background: BackgroundTasks):
 
 @router.delete("/categories/{category_id}", status_code=204)
 async def remove_category(category_id: int):
+    logger.info("DELETE /categories/%d", category_id)
     await crud.delete_category(category_id)
 
 
@@ -66,13 +69,16 @@ async def list_papers(
     category_id: int | None = Query(None),
     status: str | None = Query(None),
 ):
+    logger.debug("GET /papers category_id=%s status=%s", category_id, status)
     return await crud.get_papers(category_id=category_id, status=status)
 
 
 @router.get("/papers/{paper_id}/analysis", response_model=AnalysisResponse)
 async def get_paper_analysis(paper_id: int):
+    logger.debug("GET /papers/%d/analysis", paper_id)
     analysis = await crud.get_analysis_by_paper(paper_id)
     if not analysis:
+        logger.warning("Analysis not found for paper %d", paper_id)
         raise HTTPException(404, "Analysis not found")
     return analysis
 
@@ -98,10 +104,12 @@ async def daily_digest():
 
 @router.post("/process")
 async def trigger_process():
+    logger.info("POST /process — manual poll+process triggered")
     await sync_categories_from_yaml()
     results = await poll_all_categories()
     processed = await pipeline.process_pending_papers()
     total_new = sum(results.values())
+    logger.info("Manual process complete: %d new papers found, %d processed", total_new, processed)
     return {"message": "Done", "new_papers_found": total_new, "papers_processed": processed}
 
 
@@ -181,6 +189,7 @@ async def update_research_interest(conversation_id: int, body: dict):
 
 @router.post("/chat")
 async def chat_endpoint(body: ChatRequest):
+    logger.info("POST /chat — conv_id=%s, message_len=%d", body.conversation_id, len(body.message))
     conv_id = body.conversation_id
     if not conv_id:
         conv = await crud.create_conversation(research_interest=body.research_interest)

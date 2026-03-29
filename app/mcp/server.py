@@ -12,7 +12,9 @@ mcp = FastMCP("Paper Digest Assistant")
 @mcp.tool()
 async def get_daily_digest() -> str:
     """Get today's paper digest — papers from the last 24 hours ranked by novelty score."""
+    logger.info("MCP tool: get_daily_digest")
     papers = await crud.get_daily_digest()
+    logger.info("MCP get_daily_digest: returning %d papers", len(papers))
     if not papers:
         return "No new papers in the last 24 hours."
     lines = []
@@ -30,7 +32,9 @@ async def get_daily_digest() -> str:
 @mcp.tool()
 async def search_papers(query: str) -> str:
     """Search papers by keyword across titles, abstracts, summaries, and keywords."""
+    logger.info("MCP tool: search_papers query='%s'", query)
     papers = await crud.search_papers(query)
+    logger.info("MCP search_papers: %d results for '%s'", len(papers), query)
     if not papers:
         return f"No papers found matching '{query}'."
     lines = []
@@ -46,6 +50,7 @@ async def search_papers(query: str) -> str:
 @mcp.tool()
 async def get_paper_analysis(paper_id: int) -> str:
     """Get the full analysis for a specific paper."""
+    logger.info("MCP tool: get_paper_analysis paper_id=%d", paper_id)
     paper = await crud.get_paper(paper_id)
     if not paper or not paper.analysis:
         return f"Paper {paper_id} not found or not yet analysed."
@@ -65,6 +70,7 @@ async def get_paper_analysis(paper_id: int) -> str:
 @mcp.tool()
 async def add_category(arxiv_code: str) -> str:
     """Subscribe to a new arXiv category."""
+    logger.info("MCP tool: add_category code='%s'", arxiv_code)
     existing = await crud.get_category_by_code(arxiv_code)
     if existing:
         return f"Already subscribed to {arxiv_code}."
@@ -75,6 +81,7 @@ async def add_category(arxiv_code: str) -> str:
 @mcp.tool()
 async def list_categories() -> str:
     """List all subscribed arXiv categories."""
+    logger.info("MCP tool: list_categories")
     cats = await crud.get_all_categories()
     if not cats:
         return "No categories subscribed."

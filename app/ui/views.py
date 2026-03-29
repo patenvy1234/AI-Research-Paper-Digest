@@ -16,15 +16,19 @@ templates = Jinja2Templates(directory="app/ui/templates")
 
 @ui_router.get("", response_class=HTMLResponse)
 async def digest_page(request: Request):
+    logger.debug("GET /ui — loading digest")
     papers = await crud.get_daily_digest()
+    logger.info("Digest page: %d papers in last 24h", len(papers))
     return templates.TemplateResponse("digest.html", {"request": request, "papers": papers})
 
 
 @ui_router.post("/refresh")
 async def refresh(request: Request):
+    logger.info("POST /ui/refresh — manual refresh triggered")
     await sync_categories_from_yaml()
     await poll_all_categories()
     await process_pending_papers()
+    logger.info("Manual refresh complete")
     return RedirectResponse("/ui", status_code=303)
 
 
@@ -36,6 +40,7 @@ async def categories_page(request: Request):
 
 @ui_router.post("/categories/add")
 async def add_category_form(request: Request, arxiv_code: str = Form(...)):
+    logger.info("POST /ui/categories/add — code=%s", arxiv_code.strip())
     existing = await crud.get_category_by_code(arxiv_code.strip())
     if not existing:
         cat = await crud.create_category(name=arxiv_code.strip(), arxiv_code=arxiv_code.strip())
@@ -49,14 +54,17 @@ async def add_category_form(request: Request, arxiv_code: str = Form(...)):
 
 @ui_router.post("/categories/{category_id}/delete")
 async def delete_category_form(category_id: int):
+    logger.info("POST /ui/categories/%d/delete", category_id)
     await crud.delete_category(category_id)
     return RedirectResponse("/ui/categories", status_code=303)
 
 
 @ui_router.get("/paper/{paper_id}", response_class=HTMLResponse)
 async def paper_detail_page(request: Request, paper_id: int):
+    logger.debug("GET /ui/paper/%d", paper_id)
     paper = await crud.get_paper(paper_id)
     if not paper:
+        logger.warning("Paper %d not found", paper_id)
         return HTMLResponse("Paper not found", status_code=404)
     return templates.TemplateResponse("paper.html", {"request": request, "paper": paper})
 

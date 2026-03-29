@@ -41,6 +41,7 @@ async def create_category(name: str, arxiv_code: str, description: str | None = 
         s.add(cat)
         await s.commit()
         await s.refresh(cat)
+        logger.info("Created category id=%d code=%s", cat.id, arxiv_code)
         return cat
 
 
@@ -48,6 +49,7 @@ async def delete_category(category_id: int) -> None:
     async with async_session() as s:
         await s.execute(delete(Category).where(Category.id == category_id))
         await s.commit()
+        logger.info("Deleted category id=%d", category_id)
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +73,7 @@ async def create_papers_bulk(papers: list[dict]) -> list[Paper]:
         await s.commit()
         for o in objs:
             await s.refresh(o)
+        logger.info("Bulk inserted %d papers", len(objs))
         return objs
 
 
@@ -93,6 +96,7 @@ async def update_paper_status(
             paper.status = status
             paper.error_message = error_message
             await s.commit()
+            logger.debug("Paper %d status -> %s", paper_id, status.value)
 
 
 async def get_papers(
@@ -147,6 +151,7 @@ async def create_analysis(
         s.add(a)
         await s.commit()
         await s.refresh(a)
+        logger.info("Created analysis for paper %d — score=%d, keywords=%s", paper_id, novelty_score, keywords)
         return a
 
 
@@ -170,6 +175,7 @@ async def get_daily_digest() -> list[Paper]:
 
 
 async def search_papers(query: str) -> list[Paper]:
+    logger.debug("Searching papers for query='%s'", query)
     async with async_session() as s:
         pattern = f"%{query}%"
         result = await s.execute(
@@ -199,6 +205,7 @@ async def create_conversation(
         s.add(c)
         await s.commit()
         await s.refresh(c)
+        logger.info("Created conversation id=%d title='%s'", c.id, title)
         return c
 
 
@@ -253,6 +260,7 @@ async def delete_conversation(conversation_id: int) -> None:
     async with async_session() as s:
         await s.execute(delete(Conversation).where(Conversation.id == conversation_id))
         await s.commit()
+        logger.info("Deleted conversation id=%d", conversation_id)
 
 
 async def update_conversation_research_interest(

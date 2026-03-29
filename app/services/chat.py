@@ -108,6 +108,7 @@ TOOLS = [
 # ---------------------------------------------------------------------------
 
 async def _exec_tool(name: str, args: dict) -> str:
+    logger.info("Executing tool '%s' with args: %s", name, args)
     if name == "get_daily_digest":
         papers = await crud.get_daily_digest()
         if not papers:
@@ -190,6 +191,7 @@ async def _exec_tool(name: str, args: dict) -> str:
         await crud.delete_category(args["category_id"])
         return "Category removed."
 
+    logger.warning("Unknown tool requested: %s", name)
     return f"Unknown tool: {name}"
 
 
@@ -240,8 +242,10 @@ def _db_messages_to_openai(messages: list) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 async def chat_stream(conversation_id: int, user_message: str) -> AsyncGenerator[str, None]:
+    logger.info("Chat stream started — conv=%d, message_len=%d", conversation_id, len(user_message))
     conv = await crud.get_conversation(conversation_id)
     if not conv:
+        logger.warning("Conversation %d not found", conversation_id)
         yield json.dumps({"type": "error", "content": "Conversation not found"})
         return
 
@@ -268,11 +272,18 @@ async def chat_stream(conversation_id: int, user_message: str) -> AsyncGenerator
     model = settings.azure_openai_deployment
 
     # Tool loop
-    for _ in range(MAX_TOOL_ROUNDS):
-        resp = await client.chat.completions.create(
-            model=model, messages=history, tools=TOOLS, temperature=0.4
-        )
+    for round_num in range(MAX_TOOL_ROUNDS):
+        logger.debug("Tool round %d/%d — sending %d messages to model", round_num + 1, MAX_TOOL_ROUNDS, len(history))
+        try:
+            resp = await client.chat.completions.create(
+                model=model, messages=history, tools=TOOLS, temperature=0.4
+            )
+        except Exception:
+            logger.exception("Azure OpenAI API call failed in tool round %d", round_num + 1)
+            yield json.dumps({"type": "error", "content": "AI service error — please retry."})
+            return
         choice = resp.choices[0]
+        logger.debug("Model finish_reason=%s, tool_calls=%s", choice.finish_reason, bool(choice.message.tool_calls))
 
         if choice.finish_reason == "tool_calls" or choice.message.tool_calls:
             tc_list = choice.message.tool_calls
@@ -284,11 +295,16 @@ async def chat_stream(conversation_id: int, user_message: str) -> AsyncGenerator
             await crud.add_message(conversation_id, MessageRole.assistant, tool_calls=tc_data)
             history.append({"role": "assistant", "tool_calls": tc_data})
 
+            logger.info("Model requested %d tool call(s) in round %d", len(tc_list), round_num + 1)
             for tc in tc_list:
                 name = tc.function.name
                 args = json.loads(tc.function.arguments)
                 yield json.dumps({"type": "tool", "name": name})
-                result = await _exec_tool(name, args)
+                try:
+                    result = await _exec_tool(name, args)
+                except Exception:
+                    logger.exception("Tool '%s' execution failed", name)
+                    result = f"Error executing {name} — tool failed."
                 await crud.add_message(
                     conversation_id, MessageRole.tool, content=result, tool_call_id=tc.id
                 )
@@ -297,14 +313,20 @@ async def chat_stream(conversation_id: int, user_message: str) -> AsyncGenerator
             break
 
     # Final streaming response
-    stream = await client.chat.completions.create(
-        model=model, messages=history, stream=True, tools=TOOLS, tool_choice="none"
-    )
-    full_response = ""
-    async for chunk in stream:
-        delta = chunk.choices[0].delta if chunk.choices else None
-        if delta and delta.content:
-            full_response += delta.content
-            yield json.dumps({"type": "text", "content": delta.content})
+    logger.info("Starting final streaming response for conv=%d", conversation_id)
+    try:
+        stream = await client.chat.completions.create(
+            model=model, messages=history, stream=True, tools=TOOLS, tool_choice="none"
+        )
+        full_response = ""
+        async for chunk in stream:
+            delta = chunk.choices[0].delta if chunk.choices else None
+            if delta and delta.content:
+                full_response += delta.content
+                yield json.dumps({"type": "text", "content": delta.content})
 
-    await crud.add_message(conversation_id, MessageRole.assistant, content=full_response)
+        await crud.add_message(conversation_id, MessageRole.assistant, content=full_response)
+        logger.info("Chat complete — conv=%d, response_len=%d", conversation_id, len(full_response))
+    except Exception:
+        logger.exception("Streaming response failed for conv=%d", conversation_id)
+        yield json.dumps({"type": "error", "content": "Streaming failed — please retry."})
