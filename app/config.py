@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     # Azure Blob Storage
     azure_blob_connection_string: str = ""
+    azure_storage_account_name: str = ""
     azure_blob_container_name: str = "paper-pdfs"
 
     # Scheduler

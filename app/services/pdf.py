@@ -1,7 +1,6 @@
 import logging
 from pathlib import Path
 
-import certifi
 import httpx
 import pymupdf
 from azure.storage.blob.aio import BlobServiceClient
@@ -26,12 +25,17 @@ async def download_pdf(pdf_url: str, paper_id: int) -> Path:
 
 
 def _blob_service() -> BlobServiceClient:
-    import ssl
+    if settings.azure_blob_connection_string:
+        logger.debug("Using connection string for blob storage")
+        return BlobServiceClient.from_connection_string(
+            settings.azure_blob_connection_string
+        )
+    # Use managed identity (DefaultAzureCredential)
+    from azure.identity.aio import DefaultAzureCredential
 
-    ctx = ssl.create_default_context(cafile=certifi.where())
-    return BlobServiceClient.from_connection_string(
-        settings.azure_blob_connection_string, connection_verify=ctx
-    )
+    logger.debug("Using DefaultAzureCredential for blob storage account=%s", settings.azure_storage_account_name)
+    account_url = f"https://{settings.azure_storage_account_name}.blob.core.windows.net"
+    return BlobServiceClient(account_url, credential=DefaultAzureCredential())
 
 
 async def upload_to_blob(local_path: Path, blob_name: str) -> str:

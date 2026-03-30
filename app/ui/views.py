@@ -19,7 +19,7 @@ async def digest_page(request: Request):
     logger.debug("GET /ui — loading digest")
     papers = await crud.get_daily_digest()
     logger.info("Digest page: %d papers in last 24h", len(papers))
-    return templates.TemplateResponse("digest.html", {"request": request, "papers": papers})
+    return templates.TemplateResponse(request=request, name="digest.html", context={"papers": papers})
 
 
 @ui_router.post("/refresh")
@@ -35,7 +35,7 @@ async def refresh(request: Request):
 @ui_router.get("/categories", response_class=HTMLResponse)
 async def categories_page(request: Request):
     cats = await crud.get_all_categories()
-    return templates.TemplateResponse("categories.html", {"request": request, "categories": cats})
+    return templates.TemplateResponse(request=request, name="categories.html", context={"categories": cats})
 
 
 @ui_router.post("/categories/add")
@@ -66,16 +66,16 @@ async def paper_detail_page(request: Request, paper_id: int):
     if not paper:
         logger.warning("Paper %d not found", paper_id)
         return HTMLResponse("Paper not found", status_code=404)
-    return templates.TemplateResponse("paper.html", {"request": request, "paper": paper})
+    return templates.TemplateResponse(request=request, name="paper.html", context={"paper": paper})
 
 
 @ui_router.get("/chat", response_class=HTMLResponse)
 async def chat_page(request: Request):
-    return templates.TemplateResponse("chat.html", {"request": request, "conversation_id": None})
+    return templates.TemplateResponse(request=request, name="chat.html", context={"conversation_id": None})
 
 
 @ui_router.get("/chat/{conversation_id}", response_class=HTMLResponse)
 async def chat_with_conversation(request: Request, conversation_id: int):
     return templates.TemplateResponse(
-        "chat.html", {"request": request, "conversation_id": conversation_id}
+        request=request, name="chat.html", context={"conversation_id": conversation_id}
     )
