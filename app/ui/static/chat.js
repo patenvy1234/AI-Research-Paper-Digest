@@ -89,6 +89,8 @@ async function setResearchInterest() {
 }
 
 // --- Messaging ---
+let streamingRawText = '';
+
 async function sendMessage(event) {
     event.preventDefault();
     const input = document.getElementById('messageInput');
@@ -113,6 +115,7 @@ async function sendMessage(event) {
         const decoder = new TextDecoder();
         let assistantEl = null;
         let buffer = '';
+        streamingRawText = '';
 
         while (true) {
             const { done, value } = await reader.read();
@@ -139,10 +142,16 @@ async function sendMessage(event) {
                         if (!assistantEl) {
                             assistantEl = appendMessage('assistant', '');
                         }
-                        assistantEl.querySelector('.msg-content').textContent += data.content;
+                        streamingRawText += data.content;
+                        // Live preview: render markdown as it streams
+                        assistantEl.querySelector('.msg-content').innerHTML = renderMarkdown(streamingRawText);
                     }
                 } catch (e) { /* skip */ }
             }
+        }
+        // Final render after stream completes
+        if (assistantEl) {
+            assistantEl.querySelector('.msg-content').innerHTML = renderMarkdown(streamingRawText);
         }
     } catch (err) {
         appendMessage('assistant', 'Error: ' + err.message);
@@ -159,7 +168,8 @@ function appendMessage(role, content) {
     const container = document.getElementById('messages');
     const el = document.createElement('div');
     el.className = `message ${role}`;
-    el.innerHTML = `<div class="msg-role">${role === 'user' ? 'You' : 'Assistant'}</div><div class="msg-content">${escapeHtml(content)}</div>`;
+    const rendered = role === 'assistant' && content ? renderMarkdown(content) : escapeHtml(content);
+    el.innerHTML = `<div class="msg-role">${role === 'user' ? 'You' : 'Assistant'}</div><div class="msg-content">${rendered}</div>`;
     container.appendChild(el);
     container.scrollTop = container.scrollHeight;
     return el;
@@ -178,4 +188,65 @@ function escapeHtml(text) {
     const d = document.createElement('div');
     d.textContent = text;
     return d.innerHTML;
+}
+
+// --- Markdown renderer (lightweight, no dependencies) ---
+function renderMarkdown(text) {
+    if (!text) return '';
+    let html = escapeHtml(text);
+
+    // Code blocks (```lang ... ```)
+    html = html.replace(/```(\w*)\n([\s\S]*?)```/g, (_, lang, code) =>
+        `<pre><code class="lang-${lang || 'text'}">${code.trim()}</code></pre>`
+    );
+
+    // Inline code
+    html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+    // Headers (### before ## before #)
+    html = html.replace(/^#### (.+)$/gm, '<h4>$1</h4>');
+    html = html.replace(/^### (.+)$/gm, '<h3>$1</h3>');
+    html = html.replace(/^## (.+)$/gm, '<h2>$1</h2>');
+    html = html.replace(/^# (.+)$/gm, '<h1>$1</h1>');
+
+    // Bold + italic
+    html = html.replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>');
+    // Bold
+    html = html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    // Italic
+    html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
+
+    // Horizontal rule
+    html = html.replace(/^---$/gm, '<hr>');
+
+    // Unordered lists (- item)
+    html = html.replace(/^(\s*)- (.+)$/gm, (_, indent, item) => {
+        const level = Math.floor(indent.length / 2);
+        return `<li style="margin-left:${level * 1.2}em">${item}</li>`;
+    });
+    // Wrap consecutive <li> in <ul>
+    html = html.replace(/((?:<li[^>]*>.*<\/li>\n?)+)/g, '<ul>$1</ul>');
+
+    // Ordered lists (1. item)
+    html = html.replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>');
+    // Wrap consecutive ordered <li> (that aren't already in <ul>)
+    html = html.replace(/(?:^<li>.*<\/li>\n?)+/gm, (match) => {
+        if (match.includes('style=')) return match; // already handled as unordered
+        return `<ol>${match}</ol>`;
+    });
+
+    // Links [text](url)
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+
+    // Line breaks: convert double newlines to paragraphs, single to <br>
+    html = html.replace(/\n\n+/g, '</p><p>');
+    html = html.replace(/\n/g, '<br>');
+    html = '<p>' + html + '</p>';
+
+    // Clean up empty paragraphs and paragraph-wrapped block elements
+    html = html.replace(/<p>\s*<\/p>/g, '');
+    html = html.replace(/<p>(<(?:h[1-4]|ul|ol|pre|hr|blockquote)[^>]*>)/g, '$1');
+    html = html.replace(/(<\/(?:h[1-4]|ul|ol|pre|hr|blockquote)>)<\/p>/g, '$1');
+
+    return html;
 }
