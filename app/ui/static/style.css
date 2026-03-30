@@ -135,6 +135,26 @@ blockquote { border-left: 3px solid var(--accent); padding-left: 1rem; color: va
 .tool-pill { font-size: 0.75rem; background: rgba(108,99,255,0.15); color: var(--accent); padding: 0.2rem 0.6rem; border-radius: 12px; animation: pulse 1.5s ease-in-out infinite; }
 
 .chat-input-form { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; border-top: 1px solid var(--border); background: var(--surface); }
+
+/* --- Browse page --- */
+.total-count { font-size: 1rem; font-weight: 400; color: var(--text-muted); }
+.browse-filters { margin-bottom: 1.5rem; }
+.filter-row { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+.search-input { flex: 1; }
+.filter-options { flex-wrap: wrap; align-items: flex-end; }
+.filter-group { display: flex; flex-direction: column; gap: 0.25rem; }
+.filter-group label { font-size: 0.75rem; color: var(--text-muted); }
+.select-field { min-width: 130px; padding: 0.5rem 0.75rem; appearance: none; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.6rem center; }
+.btn-clear { background: transparent; color: var(--text-muted); border: 1px solid var(--border); padding: 0.5rem 0.8rem; font-size: 0.85rem; border-radius: var(--radius); cursor: pointer; align-self: flex-end; }
+.btn-clear:hover { color: var(--text); border-color: var(--text-muted); text-decoration: none; }
+
+/* --- Pagination --- */
+.pagination { display: flex; justify-content: center; align-items: center; gap: 0.3rem; margin-top: 2rem; padding-bottom: 1rem; }
+.btn-page { background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); padding: 0.4rem 0.75rem; font-size: 0.85rem; border-radius: var(--radius); cursor: pointer; }
+.btn-page:hover { border-color: var(--accent); color: var(--text); text-decoration: none; }
+.active-page { background: var(--accent) !important; color: #fff !important; border-color: var(--accent) !important; cursor: default; }
+.dots { border: none; background: none; cursor: default; }
+.dots:hover { border: none; color: var(--text-muted); }
 .chat-input-form textarea { flex: 1; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); padding: 0.5rem 0.75rem; font-size: 0.9rem; font-family: inherit; resize: none; }
 .chat-input-form textarea:focus { outline: none; border-color: var(--accent); }
 

@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, Form, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
@@ -57,6 +57,34 @@ async def delete_category_form(category_id: int):
     logger.info("POST /ui/categories/%d/delete", category_id)
     await crud.delete_category(category_id)
     return RedirectResponse("/ui/categories", status_code=303)
+
+
+@ui_router.get("/papers", response_class=HTMLResponse)
+async def browse_papers_page(
+    request: Request,
+    q: str = Query("", alias="q"),
+    category: int = Query(0, alias="category"),
+    min_score: int = Query(0, alias="min_score"),
+    sort: str = Query("newest", alias="sort"),
+    page: int = Query(1, alias="page"),
+):
+    logger.info("GET /ui/papers — q=%s category=%s score>=%s sort=%s page=%d", q, category, min_score, sort, page)
+    cat_id = category if category > 0 else None
+    score = min_score if min_score > 0 else None
+    papers, total = await crud.browse_papers(
+        query=q or None, category_id=cat_id, min_score=score, sort=sort, page=page,
+    )
+    categories = await crud.get_all_categories()
+    total_pages = max(1, (total + 19) // 20)
+    return templates.TemplateResponse(
+        request=request,
+        name="browse.html",
+        context={
+            "papers": papers, "total": total, "page": page, "total_pages": total_pages,
+            "q": q, "category": category, "min_score": min_score, "sort": sort,
+            "categories": categories,
+        },
+    )
 
 
 @ui_router.get("/paper/{paper_id}", response_class=HTMLResponse)

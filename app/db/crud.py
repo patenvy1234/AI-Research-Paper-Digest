@@ -204,6 +204,57 @@ async def search_papers(query: str) -> list[Paper]:
         return list(result.scalars().unique().all())
 
 
+async def browse_papers(
+    query: str | None = None,
+    category_id: int | None = None,
+    min_score: int | None = None,
+    sort: str = "newest",
+    page: int = 1,
+    per_page: int = 20,
+) -> tuple[list[Paper], int]:
+    """Browse all papers with search, category filter, score filter, sorting, and pagination."""
+    async with async_session() as s:
+        stmt = (
+            select(Paper)
+            .join(Paper.analysis)
+            .options(selectinload(Paper.analysis), selectinload(Paper.category))
+        )
+        count_stmt = select(func.count(Paper.id)).join(Paper.analysis)
+
+        if query:
+            pattern = f"%{query}%"
+            filt = (
+                Paper.title.ilike(pattern)
+                | Analysis.summary.ilike(pattern)
+                | cast(Analysis.keywords, SAString).ilike(pattern)
+                | Paper.abstract.ilike(pattern)
+            )
+            stmt = stmt.where(filt)
+            count_stmt = count_stmt.where(filt)
+
+        if category_id:
+            stmt = stmt.where(Paper.category_id == category_id)
+            count_stmt = count_stmt.where(Paper.category_id == category_id)
+
+        if min_score is not None:
+            stmt = stmt.where(Analysis.novelty_score >= min_score)
+            count_stmt = count_stmt.where(Analysis.novelty_score >= min_score)
+
+        if sort == "score":
+            stmt = stmt.order_by(Analysis.novelty_score.desc())
+        elif sort == "oldest":
+            stmt = stmt.order_by(Paper.published_at.asc())
+        else:  # newest
+            stmt = stmt.order_by(Paper.published_at.desc())
+
+        total = (await s.execute(count_stmt)).scalar() or 0
+        offset = (page - 1) * per_page
+        stmt = stmt.offset(offset).limit(per_page)
+
+        result = await s.execute(stmt)
+        return list(result.scalars().unique().all()), total
+
+
 # ---------------------------------------------------------------------------
 # Conversation + Message CRUD
 # ---------------------------------------------------------------------------
