@@ -171,7 +171,18 @@ async def get_daily_digest() -> list[Paper]:
             .where(Analysis.created_at >= cutoff)
             .order_by(Analysis.novelty_score.desc())
         )
-        return list(result.scalars().all())
+        papers = list(result.scalars().all())
+        # Fallback: if no papers in last 24h, return the latest 20
+        if not papers:
+            result = await s.execute(
+                select(Paper)
+                .join(Paper.analysis)
+                .options(selectinload(Paper.analysis), selectinload(Paper.category))
+                .order_by(Analysis.created_at.desc())
+                .limit(20)
+            )
+            papers = list(result.scalars().all())
+        return papers
 
 
 async def search_papers(query: str) -> list[Paper]:

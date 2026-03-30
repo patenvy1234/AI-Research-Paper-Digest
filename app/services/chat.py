@@ -203,8 +203,11 @@ def _build_system_prompt(research_interest: str | None, categories: list) -> str
     base = (
         "You are a research paper analyst assistant. You help researchers explore, "
         "compare, and understand papers from their arXiv subscriptions.\n\n"
-        "You MUST use tools to ground your answers in actual paper data. "
-        "Do not speculate about papers — search and retrieve first.\n\n"
+        "CRITICAL RULES:\n"
+        "1. ALWAYS call tools before answering. NEVER answer from your general knowledge.\n"
+        "2. For ANY question about papers, research, or innovations: call search_papers or get_daily_digest FIRST.\n"
+        "3. Only discuss papers returned by the tools. If tools return no results, say so.\n"
+        "4. Do NOT say you lack access to papers — you have tools. USE THEM.\n\n"
         "When recommending papers:\n"
         "- Show both **novelty_score** (from analysis) and **relevance_score** "
         "(your assessment, 1-10, based on the user's research interest)\n"
